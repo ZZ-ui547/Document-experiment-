@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ingestion Service — Interactive Training</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<button class="hamburger" aria-label="Toggle menu">&#9776;</button>
+
+<div class="app-container">
+
+  <!-- === Sidebar === -->
+  <nav class="sidebar">
+    <div class="sidebar-header">
+      <h1>Ingestion Service</h1>
+      <p>Interactive Training Guide</p>
+    </div>
+    <div class="progress-container">
+      <div class="progress-label">
+        <span>Progress</span>
+        <span class="progress-pct">0%</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill"></div>
+      </div>
+    </div>
+    <ul class="nav-list">
+      <li class="nav-item active"><span class="nav-check">1</span><span class="nav-label">Overview</span></li>
+      <li class="nav-item"><span class="nav-check">2</span><span class="nav-label">Authentication</span></li>
+      <li class="nav-item"><span class="nav-check">3</span><span class="nav-label">Setting Up Connectors</span></li>
+      <li class="nav-item"><span class="nav-check">4</span><span class="nav-label">Deploying</span></li>
+      <li class="nav-item"><span class="nav-check">5</span><span class="nav-label">Lifecycle Management</span></li>
+      <li class="nav-item"><span class="nav-check">6</span><span class="nav-label">Observability</span></li>
+      <li class="nav-item"><span class="nav-check">7</span><span class="nav-label">API Error Reference</span></li>
+      <li class="nav-item"><span class="nav-check">8</span><span class="nav-label">Architecture</span></li>
+    </ul>
+  </nav>
+
+  <!-- === Main Content === -->
+  <main class="main-content">
+
+    <!-- ============================================================ -->
+    <!-- SECTION 0: Overview -->
+    <!-- ============================================================ -->
+    <div class="section active" id="section-0">
+      <h2>1. Overview</h2>
+      <p>The Ingestion Service is a platform capability that enables users to create, configure, deploy, and manage data connectors through a secure, self-service API. It abstracts the complexity of Kafka Connect configuration behind a simplified interface, enforces security and governance by design, and provides full lifecycle management and observability for every connector.</p>
+
+      <h3>Core Principles</h3>
+      <p>The service is built on three core principles:</p>
+      <ul>
+        <li><strong>Every action happens via API</strong> — users interact through REST endpoints, with a client UI planned for a future phase.</li>
+        <li><strong>Every action is authenticated</strong> — all requests are verified through Keycloak with short-lived JWT tokens, traceable to an individual user.</li>
+        <li><strong>Every action is logged</strong> — a full audit trail captures who performed each action, what was done, and when it happened.</li>
+      </ul>
+
+      <div class="info-box">
+        This guide covers the MVP release of the Ingestion Service. Some features described as "future" are planned but not yet available.
+      </div>
+
+      <h3>1.1 User Journey at a Glance</h3>
+      <p>The end-to-end experience follows five phases:</p>
+      <ol>
+        <li><strong>Authenticate</strong> — Access the Swagger API URL, authenticate via Keycloak, receive a JWT token.</li>
+        <li><strong>Set up</strong> — Select a connector template, fill in the simplified JSON configuration.</li>
+        <li><strong>Deploy</strong> — POST the connector via API. The platform validates, translates, and deploys to Kafka Connect.</li>
+        <li><strong>Operate</strong> — Manage the connector lifecycle: restart, pause, resume, edit, delete.</li>
+        <li><strong>Observe</strong> — Check connector health via API, review audit trail, receive alerts via SMO process.</li>
+      </ol>
+
+      <div class="info-box">
+        Once a connector is deployed (step 3), it becomes a platform-managed object. From that point forward, all operations go through the platform rather than directly interacting with Kafka Connect.
+      </div>
+
+      <div class="section-complete-banner">
+        <h4>Section Complete</h4>
+        <p>You've finished the Overview. Continue to Authentication.</p>
+      </div>
+
+      <div class="section-nav">
+        <button class="btn btn-secondary btn-prev" disabled>Previous</button>
+        <button class="btn btn-primary btn-next">Next: Authentication &rarr;</button>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- SECTION 1: Authentication -->
+    <!-- ============================================================ -->
+    <div class="section" id="section-1">
+      <h2>2. Getting Started: Authentication</h2>
+      <p>Before performing any action, you must authenticate with the Ingestion Service. The service uses Keycloak for identity management with OAuth2/OIDC-compliant authentication.</p>
+
+      <h3>2.1 How Authentication Works</h3>
+      <ol>
+        <li>Access the Ingestion Service Swagger API via the provided URL link.</li>
+        <li>You are redirected to Keycloak for authentication.</li>
+        <li>After successful login, Keycloak issues a JWT access token.</li>
+        <li>That token is used to access the API. You are not logging directly into the API — you authenticate with Keycloak, and the API validates the issued token.</li>
+      </ol>
+
+      <div class="info-box warning">
+        Login is required every time an action is performed. Access tokens are short-lived with a configurable expiry time.
+      </div>
+
+      <h3>2.2 Account Requirements</h3>
+      <p>To access the service, you need a user account assigned to the LDAP group <code>data_idg_eng_usr</code>. Contact your administrator if you do not have access.</p>
+
+      <h3>2.3 What Happens Inside the API on Every Call</h3>
+      <p>After authentication, every API call goes through the same internal sequence:</p>
+      <ol>
+        <li>Checks user role and permissions against the tenant namespace.</li>
+        <li>Executes the requested action.</li>
+        <li>Logs the action with the user identity, timestamp, and operation performed.</li>
+      </ol>
+      <p>Even in MVP, all actions are traceable to an individual authenticated user. This establishes governance foundations without introducing complex role models at this stage.</p>
+
+      <!-- Exercise 1: Auth Sequence -->
+      <div class="exercise-container" id="exercise-1">
+        <div class="exercise-header">Hands-On: Authentication Flow</div>
+        <p class="exercise-description">Drag and drop the steps below into the correct order for the authentication flow.</p>
+
+        <div class="sequence-items">
+          <div class="sequence-item" data-step="3" draggable="true">
+            <span class="sequence-num">1</span>
+            <span>Keycloak issues a JWT access token after successful login</span>
+          </div>
+          <div class="sequence-item" data-step="1" draggable="true">
+            <span class="sequence-num">2</span>
+            <span>Access the Ingestion Service Swagger API URL</span>
+          </div>
+          <div class="sequence-item" data-step="4" draggable="true">
+            <span class="sequence-num">3</span>
+            <span>Use the JWT token to make authenticated API calls</span>
+          </div>
+          <div class="sequence-item" data-step="2" draggable="true">
+            <span class="sequence-num">4</span>
+            <span>You are redirected to Keycloak for authentication</span>
+          </div>
+        </div>
+
+        <button class="btn btn-primary exercise-check-btn">Check Order</button>
+        <div class="exercise-feedback"></div>
+      </div>
+
+      <!-- Quiz: Authentication -->
+      <div class="quiz-container" data-section="1">
+        <div class="quiz-header">Knowledge Check: Authentication</div>
+
+        <div class="quiz-question" data-correct="b">
+          <p>1. What happens if your JWT token expires mid-session?</p>
+          <div class="quiz-options">
+            <div class="quiz-option" data-value="a" data-explanation="The API does not auto-refresh tokens.">
+              <span class="radio"></span> The API automatically refreshes it
+            </div>
+            <div class="quiz-option" data-value="b" data-explanation="Correct! Tokens are short-lived and must be re-obtained by authenticating again via Keycloak.">
+              <span class="radio"></span> You must re-authenticate via Keycloak to get a new token
+            </div>
+            <div class="quiz-option" data-value="c" data-explanation="Expired tokens are rejected, not granted read-only access.">
+              <span class="radio"></span> You get read-only access until you refresh
+            </div>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-question" data-correct="a">
+          <p>2. Which LDAP group is required to access the Ingestion Service?</p>
+          <div class="quiz-options">
+            <div class="quiz-option" data-value="a" data-explanation="Correct! Users must be assigned to data_idg_eng_usr.">
+              <span class="radio"></span> <code>data_idg_eng_usr</code>
+            </div>
+            <div class="quiz-option" data-value="b" data-explanation="This is not the correct LDAP group for the Ingestion Service.">
+              <span class="radio"></span> <code>kafka_connect_admin</code>
+            </div>
+            <div class="quiz-option" data-value="c" data-explanation="This is not the correct LDAP group for the Ingestion Service.">
+              <span class="radio"></span> <code>ingestion_svc_users</code>
+            </div>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-question" data-correct="c">
+          <p>3. What is logged on every API call?</p>
+          <div class="quiz-options">
+            <div class="quiz-option" data-value="a" data-explanation="The request body is not logged — only the user, action, and timestamp.">
+              <span class="radio"></span> Only the HTTP status code
+            </div>
+            <div class="quiz-option" data-value="b" data-explanation="The request body is not part of the standard audit trail.">
+              <span class="radio"></span> The full request body and response
+            </div>
+            <div class="quiz-option" data-value="c" data-explanation="Correct! Every action is logged with who did it, what they did, and when.">
+              <span class="radio"></span> User identity, operation performed, and timestamp
+            </div>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-submit"><button class="btn btn-primary">Submit Answers</button></div>
+        <div class="quiz-score"></div>
+      </div>
+
+      <div class="section-complete-banner">
+        <h4>Section Complete</h4>
+        <p>Great work! You understand authentication. Continue to Setting Up Connectors.</p>
+      </div>
+
+      <div class="section-nav">
+        <button class="btn btn-secondary btn-prev">&larr; Previous</button>
+        <button class="btn btn-primary btn-next">Next: Setting Up Connectors &rarr;</button>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- SECTION 2: Setting Up Connectors -->
+    <!-- ============================================================ -->
+    <div class="section" id="section-2">
+      <h2>3. Setting Up a Connector</h2>
+      <p>Setting up a connector involves selecting a connector type, obtaining the JSON configuration template, and filling in the required fields. The Ingestion Service provides simplified JSON templates for the most common connector types, significantly reducing configuration complexity.</p>
+
+      <h3>3.1 Supported Connector Types</h3>
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr><th>Connector</th><th>Type</th><th>Simplified Template</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>MySQL Debezium</td><td>Source</td><td>Yes</td><td>MVP</td></tr>
+            <tr><td>Postgres Debezium</td><td>Source</td><td>Yes</td><td>MVP</td></tr>
+            <tr><td>JDBC Source Connectors</td><td>Source</td><td>Yes</td><td>MVP</td></tr>
+            <tr><td>REST APIs</td><td>Source</td><td>No — full JSON required</td><td>MVP</td></tr>
+            <tr><td>Iceberg</td><td>Sink</td><td>Yes</td><td>MVP</td></tr>
+            <tr><td>Iceberg</td><td>Source</td><td>N/A</td><td>Post-MVP</td></tr>
+            <tr><td>Exasol</td><td>Sink</td><td>N/A</td><td>Post-MVP</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>For connectors not supported by the simplified templates, users can use a generic endpoint and provide the full Kafka Connect JSON configuration.</p>
+
+      <h3>3.2 Configuration Workflow</h3>
+      <ol>
+        <li>Select the JSON template from the API documentation for your connector type.</li>
+        <li>Call the template endpoint in the API to receive a JSON skeleton with all required fields.</li>
+        <li>Fill in the simplified JSON configuration with your specific connection details.</li>
+        <li>Naming conventions are automatically enforced by the API — you do not need to manually apply them.</li>
+      </ol>
+
+      <div class="info-box">
+        As best practice, all connector setup steps should be tested in the lower environment before deploying to production.
+      </div>
+
+      <h3>3.3 Why the Simplified JSON Matters</h3>
+      <p>The standard Kafka Connect configuration requires dozens of low-level parameters including connector classes, transformation chains, internal settings, and infrastructure-specific values. The simplified JSON removes this technical complexity and replaces it with a guided structure containing only the fields you need to provide.</p>
+      <p>The result: connector setup is faster, easier, and significantly less error-prone. The platform handles the translation from your simplified input to the full Kafka Connect configuration internally.</p>
+
+      <!-- Exercise 2: Build JSON Config -->
+      <div class="exercise-container" id="exercise-2">
+        <div class="exercise-header">Hands-On: Build a Connector Configuration</div>
+        <p class="exercise-description">Fill in the fields below to build a simplified JSON configuration for a MySQL Debezium source connector. The live preview shows the JSON that would be sent to the API.</p>
+
+        <div class="exercise-form">
+          <div class="form-group">
+            <label>Connector Name</label>
+            <input type="text" name="connector-name" placeholder="e.g. my-mysql-orders-connector">
+          </div>
+          <div class="form-group">
+            <label>Database Hostname</label>
+            <input type="text" name="db-host" placeholder="e.g. mysql-prod.internal.company.com">
+          </div>
+          <div class="form-group">
+            <label>Database Port</label>
+            <input type="number" name="db-port" placeholder="3306" value="3306">
+          </div>
+          <div class="form-group">
+            <label>Database Name</label>
+            <input type="text" name="db-name" placeholder="e.g. orders_db">
+          </div>
+          <div class="form-group">
+            <label>Tables to Include (comma-separated)</label>
+            <input type="text" name="db-tables" placeholder="e.g. orders, customers, products">
+          </div>
+          <div class="form-group">
+            <label>Kubernetes Secret Reference (for credentials)</label>
+            <input type="text" name="secret-ref" placeholder="e.g. mysql-orders-db-credentials">
+          </div>
+        </div>
+
+        <p style="font-weight:600; margin-top: 16px; margin-bottom: 8px;">Live JSON Preview:</p>
+        <div class="api-console">
+          <div class="api-console-header">
+            <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+            <span class="title">connector-config.json</span>
+          </div>
+          <div class="api-console-body">
+            <div class="api-response-body">{}</div>
+          </div>
+        </div>
+
+        <button class="btn btn-primary exercise-check-btn" style="margin-top: 12px;">Validate Configuration</button>
+        <div class="exercise-feedback"></div>
+      </div>
+
+      <!-- Quiz: Setup -->
+      <div class="quiz-container" data-section="2">
+        <div class="quiz-header">Knowledge Check: Setting Up Connectors</div>
+
+        <div class="quiz-question" data-correct="b">
+          <p>1. Which connector type does NOT have a simplified JSON template in the MVP?</p>
+          <div class="quiz-options">
+            <div class="quiz-option" data-value="a" data-explanation="MySQL Debezium has a simplified template.">
+              <span class="radio"></span> MySQL Debezium
+            </div>
+            <div class="quiz-option" data-value="b" data-explanation="Correct! REST API connectors require the full Kafka Connect JSON configuration.">
+              <span class="radio"></span> REST APIs
+            </div>
+            <div class="quiz-option" data-value="c" data-explanation="Iceberg Sink has a simplified template in MVP.">
+              <span class="radio"></span> Iceberg (Sink)
+            </div>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-question" data-correct="c">
+          <p>2. Who enforces connector naming conventions?</p>
+          <div class="quiz-options">
+            <div class="quiz-option" data-value="a" data-explanation="You do not need to manually apply naming conventions.">
+              <span class="radio"></span> The user must follow a naming guide manually
+            </div>
+            <div class="quiz-option" data-value="b" data-explanation="Kafka Connect itself does not enforce the service's naming conventions.">
+              <span class="radio"></span> Kafka Connect enforces them at deployment time
+            </div>
+            <div class="quiz-option" data-value="c" data-explanation="Correct! The API automatically enforces naming conventions.">
+              <span class="radio"></span> The API enforces them automatically
+            </div>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-submit"><button class="btn btn-primary">Submit Answers</button></div>
+        <div class="quiz-score"></div>
+      </div>
+
+      <div class="section-complete-banner">
+        <h4>Section Complete</h4>
+        <p>You can now configure connectors. Next up: Deploying.</p>
+      </div>
+
+      <div class="section-nav">
+        <button class="btn btn-secondary btn-prev">&larr; Previous</button>
+        <button class="btn btn-primary btn-next">Next: Deploying &rarr;</button>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- SECTION 3: Deploying -->
+    <!-- ============================================================ -->
+    <div class="section" id="section-3">
+      <h2>4. Deploying a Connector</h2>
+      <p>Once your JSON configuration is ready, you deploy the connector by making a POST request to the API. From that moment, the Ingestion Service takes control and the connector becomes a platform-managed object.</p>
+
+      <h3>4.1 What Happens When You POST</h3>
+      <p>The deployment process is fully automated. When you submit your connector configuration, the platform performs the following sequence:</p>
+      <ol>
+        <li>Validates the JSON against a predefined schema.</li>
+        <li>Checks that the connector type is correct.</li>
+        <li>Verifies the connector name is unique and follows naming conventions.</li>
+        <li>Confirms all mandatory fields are present.</li>
+        <li>Validates expected structure (source, destination, credentials reference, etc.).</li>
+        <li>Checks correct data types (port must be a number, tables must be an array, etc.).</li>
+        <li>Rejects any unsupported fields.</li>
+        <li>Validates secret references exist in Kubernetes Secrets (without exposing actual values).</li>
+        <li>Translates the simplified JSON to the standard Kafka Connect configuration.</li>
+        <li>Deploys the connector to the tenant's Kafka Connect instance.</li>
+        <li>Logs the action in the API internal database.</li>
+      </ol>
+
+      <div class="info-box">
+        If any validation step fails, the API returns a clear error response indicating exactly what needs to be corrected. No partial deployments occur — either all validations pass and the connector is deployed, or the request is rejected.
+      </div>
+
+      <h3>4.2 Secret Reference Validation</h3>
+      <p>When your configuration includes credentials (database passwords, API keys, etc.), you provide a reference to a secret stored in Kubernetes Secrets rather than the actual value. During deployment, the platform:</p>
+      <ul>
+        <li>Verifies that the referenced secret exists in K8s Secrets.</li>
+        <li>Checks that the user has access to it.</li>
+        <li>Does NOT return the secret value in any response.</li>
+        <li>Does NOT expose passwords in logs.</li>
+      </ul>
+      <p>The platform validates that your secret reference is valid without ever exposing sensitive information. This is a deliberate security design choice.</p>
+
+      <h3>4.3 After Deployment</h3>
+      <p>Once the connector is successfully deployed, you can verify it is running by calling the status endpoint. The connector is now managed by the platform and can be operated through the lifecycle management endpoints described in the next section.</p>
+
+      <!-- Exercise 3: Deploy Connector -->
+      <div class="exercise-container" id="exercise-3">
+        <div class="exercise-header">Hands-On: Deploy a Connector</div>
+        <p class="exercise-description">Use the simulated API console below to deploy a connector. Select the correct HTTP method, enter the right endpoint URL, and provide a valid JSON body.</p>
+
+        <div class="api-console">
+          <div class="api-console-header">
+            <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+            <span class="title">API Console</span>
+          </div>
+          <div class="api-console-body">
+            <div class="api-method-selector">
+              <button class="method-btn get">GET</button>
+              <button class="method-btn post active">POST</button>
+              <button class="method-btn put">PUT</button>
+              <button class="method-btn delete">DELETE</button>
+            </div>
+            <input class="api-url-input" type="text" placeholder="Enter endpoint URL, e.g. /api/tenants/{tenantId}/connectors" value="">
+            <textarea class="api-body-input" placeholder='Enter JSON body, e.g.
+{
+  "connector.name": "my-connector",
+  "connector.type": "source",
+  "database.hostname": "db.example.com",
+  "database.port": 3306,
+  "database.dbname": "mydb"
+}'></textarea>
+            <button class="api-send-btn">Send Request</button>
+
+            <div class="api-response">
+              <div class="api-response-header">
+                <span>Response:</span>
+                <span class="status-badge">---</span>
+              </div>
+              <div class="api-response-body"></div>
+            </div>
+          </div>
+        </div>
+        <div class="exercise-feedback"></div>
+      </div>
+
+      <!-- Quiz: Deploying -->
+      <div class="quiz-container" data-section="3">
+        <div class="quiz-header">Knowledge Check: Deployment</div>
+
+        <div class="quiz-question" data-correct="b">
+          <p>1. What happens if a referenced Kubernetes Secret does not exist?</p>
+          <div class="quiz-options">
+            <div class="quiz-option" data-value="a" data-explanation="The platform does not deploy with a placeholder — it rejects the request.">
+              <span class="radio"></span> The connector deploys with a placeholder password
+            </div>
+            <div class="quiz-option" data-value="b" data-explanation="Correct! The deployment is rejected during validation if the secret reference doesn't exist.">
+              <span class="radio"></span> The deployment is rejected during validation
+            </div>
+            <div class="quiz-option" data-value="c" data-explanation="The actual secret value is never returned in API responses.">
+              <span class="radio"></span> The API returns the expected secret name in the error
+            </div>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-question" data-correct="a">
+          <p>2. Can partial deployments occur (some steps pass, connector partially deployed)?</p>
+          <div class="quiz-options">
+            <div class="quiz-option" data-value="a" data-explanation="Correct! Either all validations pass and the connector deploys, or the entire request is rejected.">
+              <span class="radio"></span> No — deployment is all-or-nothing
+            </div>
+            <div class="quiz-option" data-value="b" data-explanation="Partial deployments never occur. The API uses atomic validation.">
+              <span class="radio"></span> Yes — the connector runs with whatever passed validation
+            </div>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-submit"><button class="btn btn-primary">Submit Answers</button></div>
+        <div class="quiz-score"></div>
+      </div>
+
+      <div class="section-complete-banner">
+        <h4>Section Complete</h4>
+        <p>You know how deployments work. Next: Lifecycle Management.</p>
+      </div>
+
+      <div class="section-nav">
+        <button class="btn btn-secondary btn-prev">&larr; Previous</button>
+        <button class="btn btn-primary btn-next">Next: Lifecycle Management &rarr;</button>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- SECTION 4: Lifecycle Management -->
+    <!-- ============================================================ -->
+    <div class="section" id="section-4">
+      <h2>5. Managing Connector Lifecycle</h2>
+      <p>After deployment, you manage your connectors entirely through API calls. The following operations are available:</p>
+
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr><th>Operation</th><th>Endpoint</th><th>JSON Required</th><th>Description</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Restart</td><td><code>/connectors/{connectorName}/restart</code></td><td>No</td><td>Restarts the connector and all its tasks</td></tr>
+            <tr><td>Pause</td><td><code>/connectors/{connectorName}/pause</code></td><td>No</td><td>Pauses the connector — stops data processing</td></tr>
+            <tr><td>Resume</td><td><code>/connectors/{connectorName}/resume</code></td><td>No</td><td>Resumes a paused connector</td></tr>
+            <tr><td>Edit</td><td><code>/connectors/{connectorName}/config</code></td><td>Yes (PUT)</td><td>Updates the connector configuration</td></tr>
+            <tr><td>Delete</td><td><code>/connectors/{connectorName}</code></td><td>No</td><td>Removes the connector permanently</td></tr>
+            <tr><td>Restart Task</td><td><code>/connectors/{connectorName}/tasks/{taskId}/restart</code></td><td>No</td><td>Restarts a specific task within the connector</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>All endpoints are scoped to your tenant: the full path is <code>/api/tenants/{tenantId}/connectors/...</code> where <code>{tenantId}</code> is your assigned tenant identifier.</p>
+
+      <div class="info-box">
+        No JSON body is needed for any lifecycle operation except Edit. For Edit, submit the updated simplified JSON configuration via a PUT request.
+      </div>
+
+      <!-- Exercise 4: Lifecycle Scenarios -->
+      <div class="exercise-container" id="exercise-4">
+        <div class="exercise-header">Hands-On: Lifecycle Scenarios</div>
+        <p class="exercise-description">For each scenario, select the most appropriate API action to take.</p>
+
+        <div class="scenario-exercise" data-correct="restart" data-success-msg="Correct! Restarting is the right first step for a connector that has entered an error state." data-error-msg="Not quite. When a connector enters an error state, restarting it is the recommended first action.">
+          <div class="scenario-card">
+            <div class="scenario-label">Scenario 1</div>
+            <p class="scenario-text">Your connector <code>mysql-orders-cdc</code> has entered a <strong>FAILED</strong> state. It was working fine earlier today. What should you do first?</p>
+          </div>
+          <div class="quiz-options" style="margin-top: 12px;">
+            <div class="quiz-option" data-value="delete"><span class="radio"></span> Delete the connector and redeploy</div>
+            <div class="quiz-option" data-value="restart"><span class="radio"></span> Restart the connector</div>
+            <div class="quiz-option" data-value="pause"><span class="radio"></span> Pause the connector</div>
+            <div class="quiz-option" data-value="edit"><span class="radio"></span> Edit the connector configuration</div>
+          </div>
+          <button class="btn btn-primary exercise-check-btn" style="margin-top: 12px;">Check Answer</button>
+          <div class="exercise-feedback"></div>
+        </div>
+
+        <div class="scenario-exercise" data-correct="pause" data-success-msg="Correct! Pausing stops data processing, which is what you want during a planned maintenance window." data-error-msg="When you need to temporarily stop processing for maintenance, pausing is the correct action. It preserves the connector while stopping data flow.">
+          <div class="scenario-card">
+            <div class="scenario-label">Scenario 2</div>
+            <p class="scenario-text">There is a planned database maintenance window tonight. You want to temporarily stop your connector from processing data without removing it. What do you do?</p>
+          </div>
+          <div class="quiz-options" style="margin-top: 12px;">
+            <div class="quiz-option" data-value="delete"><span class="radio"></span> Delete the connector</div>
+            <div class="quiz-option" data-value="restart"><span class="radio"></span> Restart the connector</div>
+            <div class="quiz-option" data-value="pause"><span class="radio"></span> Pause the connector</div>
+            <div class="quiz-option" data-value="resume"><span class="radio"></span> Resume the connector</div>
+          </div>
+          <button class="btn btn-primary exercise-check-btn" style="margin-top: 12px;">Check Answer</button>
+          <div class="exercise-feedback"></div>
+        </div>
+
+        <div class="scenario-exercise" data-correct="edit" data-success-msg="Correct! To point the connector at new tables, you update its configuration via the Edit (PUT) endpoint." data-error-msg="When you need to change which tables the connector reads from, you need to Edit the connector's configuration using a PUT request.">
+          <div class="scenario-card">
+            <div class="scenario-label">Scenario 3</div>
+            <p class="scenario-text">Your team has added new tables to the source database and needs your existing connector to capture changes from these tables too. What API action do you use?</p>
+          </div>
+          <div class="quiz-options" style="margin-top: 12px;">
+            <div class="quiz-option" data-value="restart"><span class="radio"></span> Restart the connector</div>
+            <div class="quiz-option" data-value="edit"><span class="radio"></span> Edit the connector configuration (PUT)</div>
+            <div class="quiz-option" data-value="delete"><span class="radio"></span> Delete and redeploy with new config</div>
+            <div class="quiz-option" data-value="restart-task"><span class="radio"></span> Restart a specific task</div>
+          </div>
+          <button class="btn btn-primary exercise-check-btn" style="margin-top: 12px;">Check Answer</button>
+          <div class="exercise-feedback"></div>
+        </div>
+      </div>
+
+      <!-- Quiz: Lifecycle -->
+      <div class="quiz-container" data-section="4">
+        <div class="quiz-header">Knowledge Check: Lifecycle Management</div>
+
+        <div class="quiz-question" data-correct="b">
+          <p>1. Which lifecycle operation requires a JSON body?</p>
+          <div class="quiz-options">
+            <div class="quiz-option" data-value="a" data-explanation="Restart does not require a JSON body.">
+              <span class="radio"></span> Restart
+            </div>
+            <div class="quiz-option" data-value="b" data-explanation="Correct! Edit requires the updated simplified JSON via a PUT request.">
+              <span class="radio"></span> Edit (PUT)
+            </div>
+            <div class="quiz-option" data-value="c" data-explanation="Delete does not require a JSON body.">
+              <span class="radio"></span> Delete
+            </div>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-question" data-correct="a">
+          <p>2. What is the base path format for all tenant-scoped endpoints?</p>
+          <div class="quiz-options">
+            <div class="quiz-option" data-value="a" data-explanation="Correct! All endpoints follow the /api/tenants/{tenantId}/connectors/... pattern.">
+              <span class="radio"></span> <code>/api/tenants/{tenantId}/connectors/...</code>
+            </div>
+            <div class="quiz-option" data-value="b" data-explanation="The path includes /tenants/{tenantId}/ for multi-tenant scoping.">
+              <span class="radio"></span> <code>/api/connectors/{connectorName}/...</code>
+            </div>
+            <div class="quiz-option" data-value="c" data-explanation="This is the Kafka Connect native path, not the Ingestion Service API path.">
+              <span class="radio"></span> <code>/connect/api/v1/connectors/...</code>
+            </div>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-submit"><button class="btn btn-primary">Submit Answers</button></div>
+        <div class="quiz-score"></div>
+      </div>
+
+      <div class="section-complete-banner">
+        <h4>Section Complete</h4>
+        <p>Lifecycle management mastered. Next: Observability.</p>
+      </div>
+
+      <div class="section-nav">
+        <button class="btn btn-secondary btn-prev">&larr; Previous</button>
+        <button class="btn btn-primary btn-next">Next: Observability &rarr;</button>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- SECTION 5: Observability -->
+    <!-- ============================================================ -->
+    <div class="section" id="section-5">
+      <h2>6. Observability: Monitoring and Audit</h2>
+      <p>The Ingestion Service provides visibility into connector health, a full audit trail of all actions, and alerting integration — all without requiring access to internal infrastructure.</p>
+
+      <h3>6.1 Checking Connector Status</h3>
+      <p>To check whether your connector is running, call the status endpoint:</p>
+      <div class="code-block"><span class="kw">GET</span> /api/tenants/{tenantId}/connectors/{connectorName}/status</div>
+      <p>This returns the current state of the connector and its tasks. You do not need to check infrastructure or logs — the API provides connector-level health visibility directly.</p>
+
+      <h3>6.2 What Happens if Something Breaks</h3>
+      <p>If a connector fails or enters an error state, alerting follows the current SMO (Service Management Operations) process. The SMO team is notified and can take action according to established operational procedures.</p>
+      <p>As a user, you can check the connector status at any time via the API and take corrective action yourself (restart, pause, or reconfigure) without needing to raise a support ticket for common issues.</p>
+
+      <h3>6.3 Audit Trail</h3>
+      <p>Every action performed through the API is logged with the following information:</p>
+      <ul>
+        <li><strong>Who</strong> — the authenticated user who performed the action.</li>
+        <li><strong>What</strong> — the specific operation that was executed (create, pause, restart, delete, etc.).</li>
+        <li><strong>When</strong> — the timestamp of the action.</li>
+      </ul>
+      <p>Audit logs are available via request to TWS. This provides full traceability across all tenants and connectors, supporting governance and compliance requirements.</p>
+
+      <h3>6.4 What Visibility Do You Have as a User</h3>
+      <p>In the MVP release, users have:</p>
+      <ul>
+        <li>Connector-level health visibility via the status API endpoint.</li>
+        <li>Self-service lifecycle management (restart, pause, resume) to resolve common issues.</li>
+        <li>Audit trail data available on request from TWS.</li>
+      </ul>
+      <p>You do not need access to internal systems, Kafka Connect directly, or infrastructure logs to monitor and manage your connectors.</p>
+
+      <!-- Exercise 5: Check Status -->
+      <div class="exercise-container" id="exercise-5">
+        <div class="exercise-header">Hands-On: Check Connector Status</div>
+        <p class="exercise-description">Use the API console to check the status of connector <code>my-mysql-connector</code> in tenant <code>team-alpha</code>. Enter the correct GET URL and send the request, then answer the follow-up question.</p>
+
+        <div class="api-console">
+          <div class="api-console-header">
+            <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+            <span class="title">API Console</span>
+          </div>
+          <div class="api-console-body">
+            <div class="api-method-selector">
+              <button class="method-btn get active">GET</button>
+              <button class="method-btn post">POST</button>
+              <button class="method-btn put">PUT</button>
+              <button class="method-btn delete">DELETE</button>
+            </div>
+            <input class="api-url-input" type="text" placeholder="Enter the status endpoint URL for my-mysql-connector in tenant team-alpha" value="">
+            <button class="api-send-btn">Send Request</button>
+
+            <div class="api-response">
+              <div class="api-response-header">
+                <span>Response:</span>
+                <span class="status-badge">---</span>
+              </div>
+              <div class="api-response-body"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Follow-up question after receiving response -->
+        <div class="status-question" style="display: none; margin-top: 20px;">
+          <p style="font-weight: 600; margin-bottom: 12px;">Based on the API response above, what is the current state of the connector?</p>
+          <div class="quiz-options">
+            <div class="quiz-option" data-value="running"><span class="radio"></span> RUNNING — both connector and tasks are healthy</div>
+            <div class="quiz-option" data-value="failed"><span class="radio"></span> FAILED — the connector is in an error state</div>
+            <div class="quiz-option" data-value="paused"><span class="radio"></span> PAUSED — the connector is temporarily stopped</div>
+          </div>
+          <button class="btn btn-primary exercise-check-btn" style="margin-top: 12px;">Check Answer</button>
+          <div class="exercise-feedback"></div>
+        </div>
+      </div>
+
+      <!-- Quiz: Observability -->
+      <div class="quiz-container" data-section="5">
+        <div class="quiz-header">Knowledge Check: Observability</div>
+
+        <div class="quiz-question" data-correct="a">
+          <p>1. How do you check the health of a connector?</p>
+          <div class="quiz-options">
+            <div class="quiz-option" data-value="a" data-explanation="Correct! The GET status endpoint provides connector-level health visibility.">
+              <span class="radio"></span> Call the GET status endpoint via the API
+            </div>
+            <div class="quiz-option" data-value="b" data-explanation="You do not need access to Kafka Connect directly.">
+              <span class="radio"></span> SSH into the Kafka Connect instance
+            </div>
+            <div class="quiz-option" data-value="c" data-explanation="You can check status yourself via the API without raising a ticket.">
+              <span class="radio"></span> Submit a support ticket to the SMO team
+            </div>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-question" data-correct="c">
+          <p>2. What three pieces of information are captured in the audit trail?</p>
+          <div class="quiz-options">
+            <div class="quiz-option" data-value="a" data-explanation="The audit trail captures who, what, and when — not request/response bodies.">
+              <span class="radio"></span> Request URL, response body, and HTTP status
+            </div>
+            <div class="quiz-option" data-value="b" data-explanation="IP address and session duration are not part of the audit trail.">
+              <span class="radio"></span> IP address, session duration, and actions
+            </div>
+            <div class="quiz-option" data-value="c" data-explanation="Correct! The audit trail logs who (user), what (operation), and when (timestamp).">
+              <span class="radio"></span> Who (user), what (operation), and when (timestamp)
+            </div>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-submit"><button class="btn btn-primary">Submit Answers</button></div>
+        <div class="quiz-score"></div>
+      </div>
+
+      <div class="section-complete-banner">
+        <h4>Section Complete</h4>
+        <p>Observability covered. Next: API Error Reference.</p>
+      </div>
+
+      <div class="section-nav">
+        <button class="btn btn-secondary btn-prev">&larr; Previous</button>
+        <button class="btn btn-primary btn-next">Next: API Error Reference &rarr;</button>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- SECTION 6: API Error Reference -->
+    <!-- ============================================================ -->
+    <div class="section" id="section-6">
+      <h2>7. API Error Reference</h2>
+      <p>The following error codes may be returned by the API. Each error includes a meaningful message to help you identify and resolve the issue.</p>
+
+      <h3>7.1 Common Errors Across All Endpoints</h3>
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr><th>HTTP Code</th><th>Meaning</th><th>What to Do</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>401</strong> Unauthorized</td><td>Your JWT token is missing, expired, or invalid.</td><td>Re-authenticate via Keycloak to obtain a fresh token.</td></tr>
+            <tr><td><strong>403</strong> Forbidden</td><td>You do not have permission to access this tenant or resource.</td><td>Verify you are assigned to the correct LDAP group and tenant.</td></tr>
+            <tr><td><strong>404</strong> Not Found</td><td>The connector or tenant does not exist.</td><td>Check the connector name and tenant ID in your request.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>7.2 Errors Specific to Connector Creation (POST)</h3>
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr><th>HTTP Code</th><th>Meaning</th><th>What to Do</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>400</strong> Bad Request</td><td>The JSON configuration is invalid — missing fields, wrong data types, unsupported fields, or naming convention violations.</td><td>Review the error message, correct the JSON, and resubmit.</td></tr>
+            <tr><td><strong>409</strong> Conflict</td><td>A connector with this name already exists in the tenant.</td><td>Choose a unique connector name or check if the existing connector is the one you intended.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>7.3 Errors Specific to Connector Editing (PUT)</h3>
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr><th>HTTP Code</th><th>Meaning</th><th>What to Do</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>400</strong> Bad Request</td><td>The updated configuration is invalid.</td><td>Review the error message, correct the JSON, and resubmit.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Quiz: Errors -->
+      <div class="quiz-container" data-section="6">
+        <div class="quiz-header">Knowledge Check: API Errors</div>
+
+        <div class="quiz-question" data-correct="b">
+          <p>1. What does a 409 Conflict mean when creating a connector?</p>
+          <div class="quiz-options">
+            <div class="quiz-option" data-value="a" data-explanation="409 is specifically about a name conflict, not JSON validity.">
+              <span class="radio"></span> The JSON format is invalid
+            </div>
+            <div class="quiz-option" data-value="b" data-explanation="Correct! A 409 means a connector with that name already exists in the tenant.">
+              <span class="radio"></span> A connector with that name already exists
+            </div>
+            <div class="quiz-option" data-value="c" data-explanation="Authentication issues return 401, not 409.">
+              <span class="radio"></span> Your authentication token has expired
+            </div>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-question" data-correct="c">
+          <p>2. You receive a 401 Unauthorized error. What should you do?</p>
+          <div class="quiz-options">
+            <div class="quiz-option" data-value="a" data-explanation="A 401 is about authentication, not LDAP group access (which would be 403).">
+              <span class="radio"></span> Contact your admin to add you to the LDAP group
+            </div>
+            <div class="quiz-option" data-value="b" data-explanation="Changing the connector name won't fix an authentication issue.">
+              <span class="radio"></span> Change the connector name and retry
+            </div>
+            <div class="quiz-option" data-value="c" data-explanation="Correct! A 401 means your token is missing, expired, or invalid — re-authenticate via Keycloak.">
+              <span class="radio"></span> Re-authenticate via Keycloak to get a fresh JWT token
+            </div>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-submit"><button class="btn btn-primary">Submit Answers</button></div>
+        <div class="quiz-score"></div>
+      </div>
+
+      <div class="section-complete-banner">
+        <h4>Section Complete</h4>
+        <p>Error handling understood. Final section: Architecture Overview.</p>
+      </div>
+
+      <div class="section-nav">
+        <button class="btn btn-secondary btn-prev">&larr; Previous</button>
+        <button class="btn btn-primary btn-next">Next: Architecture &rarr;</button>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- SECTION 7: Architecture -->
+    <!-- ============================================================ -->
+    <div class="section" id="section-7">
+      <h2>8. Architecture Overview</h2>
+      <p>This section provides a technical overview of how the Ingestion Service is built. It is included for reference and is not required for day-to-day use of the service.</p>
+
+      <h3>8.1 Components</h3>
+      <p>The service is composed of the following layers:</p>
+
+      <h4 style="margin-top: 20px; color: var(--green-dark);">Swagger UI (Entry Point)</h4>
+      <p>The user-facing interface for interacting with the API. Provides endpoint documentation, request templates, and the ability to execute API calls directly.</p>
+
+      <h4 style="margin-top: 20px; color: var(--green-dark);">Holly Gateway</h4>
+      <p>The security gateway built on Spring Cloud Gateway with OAuth2 Resource Server. All API requests pass through Holly Gateway, which validates JWT tokens with Keycloak before routing to the Ingestion Management Service. Requests are routed via <code>/api/tenants/{tenantId}/connectors/**</code>.</p>
+
+      <h4 style="margin-top: 20px; color: var(--green-dark);">Keycloak</h4>
+      <p>The authentication provider (realm: <code>ims</code>). Manages user identity, issues JWT tokens, and integrates with LDAP for group-based access control.</p>
+
+      <h4 style="margin-top: 20px; color: var(--green-dark);">Ingestion Management Service (IMS)</h4>
+      <p>The core application, containing:</p>
+      <ul>
+        <li><strong>REST API layer</strong> — the logic orchestrator. ConnectorsController and TasksController handle all user requests, coordinating validation, secret resolution, and deployment.</li>
+        <li><strong>Security layer</strong> — namespace-based user authorisation. Validates that the authenticated user has access to the requested tenant.</li>
+        <li><strong>K8s Secret Manager</strong> — KubernetesSecretsService. Extracts, validates, and resolves secret references without exposing actual credentials.</li>
+      </ul>
+
+      <h4 style="margin-top: 20px; color: var(--green-dark);">Storage Layer</h4>
+      <ul>
+        <li><strong>Tenant storage</strong> — stores tenant, namespace, and tenant-user mapping data.</li>
+        <li><strong>Secrets storage</strong> — Kubernetes Secrets for sensitive credential management.</li>
+        <li><strong>Kafka Connect (holly-kafka-connect)</strong> — the runtime that executes the data connectors. Each tenant receives a dedicated Kafka Connect instance for isolation.</li>
+      </ul>
+
+      <h3>8.2 Multi-Tenancy</h3>
+      <p>The service is designed for multi-tenant operation. Tenants are isolated at every layer: tenant-scoped API routes, namespace-based security, tenant registry in storage, and dedicated Kafka Connect instances. The MVP supports up to 5 tenants.</p>
+
+      <h3>8.3 Security Model</h3>
+      <p>Security is built into every layer of the architecture, not applied as a separate concern:</p>
+      <ul>
+        <li><strong>Authentication</strong> via Keycloak with short-lived JWT tokens on every request.</li>
+        <li><strong>Authorisation</strong> via namespace-based tenant isolation — users can only access their assigned tenants.</li>
+        <li><strong>Secrets management</strong> via K8s Secrets — credentials are never exposed in API responses or logs.</li>
+        <li><strong>Full audit trail</strong> — every action is logged with user identity, operation, and timestamp.</li>
+      </ul>
+
+      <!-- Architecture diagram (ASCII) -->
+      <h3>Component Diagram</h3>
+      <div class="code-block" style="font-size: 12px; line-height: 1.4;">
+ User
+  |
+  v
++------------------+     +------------+     +--------------------------+
+|   Swagger UI     | --> |   Holly    | --> | Ingestion Management     |
+|   (Entry Point)  |     |  Gateway   |     | Service (IMS)            |
++------------------+     | (JWT Check)|     |                          |
+                         +------+-----+     |  +--------------------+  |
+                                |           |  | REST API Layer     |  |
+                         +------+-----+     |  | (Controllers)      |  |
+                         |  Keycloak  |     |  +--------------------+  |
+                         |  (realm:   |     |  | Security Layer     |  |
+                         |   ims)     |     |  | (Namespace Auth)   |  |
+                         +------------+     |  +--------------------+  |
+                                            |  | K8s Secret Manager |  |
+                                            |  +--------------------+  |
+                                            +-----------+--------------+
+                                                        |
+                                         +--------------+--------------+
+                                         |              |              |
+                                    +----+----+   +-----+-----+  +----+----+
+                                    | Tenant  |   |    K8s    |  |  Kafka  |
+                                    | Storage |   |  Secrets  |  | Connect |
+                                    +---------+   +-----------+  +---------+
+      </div>
+
+      <div class="section-complete-banner">
+        <h4>Training Complete!</h4>
+        <p>You've completed all sections of the Ingestion Service training guide.</p>
+      </div>
+
+      <div class="section-nav">
+        <button class="btn btn-secondary btn-prev">&larr; Previous</button>
+        <button class="btn btn-primary btn-next" disabled>Complete</button>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
